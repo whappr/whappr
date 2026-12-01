@@ -1,6 +1,6 @@
 {
   "name": "@whappr/gateway",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "private": true,
   "description": "Self-hosted WhatsApp gateway for AI agents.",
   "author": "Alexandru Bau (https://github.com/alexandrubau)",
@@ -14,7 +14,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@hono/zod-validator": "^0.9.1",
-    "@whappr/protocol": "^0.1.7",
+    "@whappr/protocol": "^0.1.8",
     "hono": "^4.13.23",
     "pino": "^10.4.0",
     "qrcode": "^1.5.4",
