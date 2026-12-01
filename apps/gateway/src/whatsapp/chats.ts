@@ -1,6 +1,7 @@
+import type { Message } from '@whappr/protocol';
 import type wwebjs from 'whatsapp-web.js';
 import { WhatsappError } from './errors.js';
-import { findChat, isMember } from './lookup.js';
+import { findChat, isMember, readMessage } from './lookup.js';
 import type { Session } from './session.js';
 
 export type Chats = ReturnType<typeof createChats>;
@@ -21,6 +22,20 @@ export function createChats(session: Session) {
       await chat.clearState().catch((cause) => {
         throw new WhatsappError('Failed to update typing state', 'OPERATION_FAILED', cause);
       });
+    },
+
+    /**
+     * The chat's latest `limit` messages, both directions, oldest first. Fewer when some are
+     * system messages, which are skipped. Older ones are loaded from the phone as needed.
+     */
+    async listMessages(chatId: string, limit: number): Promise<Message[]> {
+      const ctx = session.ready();
+      const chat = await findChat(ctx, chatId);
+      const messages = await chat.fetchMessages({ limit }).catch((cause) => {
+        throw new WhatsappError('Failed to fetch WhatsApp messages', 'OPERATION_FAILED', cause);
+      });
+      const normalized = await Promise.all(messages.map((message) => readMessage(ctx, message)));
+      return normalized.filter((message) => message !== null);
     },
 
     async markAsRead(chatId: string): Promise<void> {

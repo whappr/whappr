@@ -81,6 +81,12 @@ interface SendMessageBase {
   to: string;
   /** Id of a message in the same chat to reply to (quote). */
   replyTo?: string;
+  /**
+   * Participant ids to @-mention (`"40712345678@c.us"`, `"...@lid"`), as events carry them. Write
+   * each one in `text` as its `mentionToken(id)` (`@40712345678`), the way received messages spell
+   * mentions. Requires `text`.
+   */
+  mentions?: string[];
 }
 
 export interface SendTextRequest extends SendMessageBase {
@@ -114,8 +120,17 @@ export interface MessageResponse {
   message: Message;
 }
 
+/**
+ * `GET /api/chats/:chatId/messages?limit=50` → `200`: the chat's latest messages, both
+ * directions, oldest first. `limit` is 1–500 (default 50). Fewer may come back, since system
+ * messages are skipped.
+ */
+export interface ListMessagesResponse {
+  messages: Message[];
+}
+
 // Routes without a JSON body:
-//   DELETE /api/messages/:id          → 204 (deletes for everyone)
+//   DELETE /api/messages/:id          → 204 (tries to delete for everyone, else for the account only)
 //   GET    /api/messages/:id/media    → 200, the raw file (Content-Type, Content-Disposition)
 //   PUT    /api/chats/:chatId/typing  → 204 (shows "typing…" for ~25s, or until a message is sent)
 //   DELETE /api/chats/:chatId/typing  → 204

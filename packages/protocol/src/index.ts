@@ -9,6 +9,7 @@ export type {
   HealthResponse,
   LeaveGroupRequest,
   ListGroupsResponse,
+  ListMessagesResponse,
   MediaInput,
   MessageResponse,
   SendMediaRequest,
@@ -46,6 +47,7 @@ export {
   type WhapprEvent,
   type WhapprEventType,
 } from './events.js';
+export { mentionToken } from './mentions.js';
 export type {
   Chat,
   ChatType,

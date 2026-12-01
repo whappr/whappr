@@ -41,7 +41,10 @@ export function createMessages(config: ConfigService<'mediaMaxBytes'>, session: 
       const chatId = await resolveChatId(ctx, request.to);
       if (request.replyTo) await findMessage(ctx, request.replyTo);
 
-      const options: wwebjs.MessageSendOptions = { quotedMessageId: request.replyTo };
+      const options: wwebjs.MessageSendOptions = {
+        quotedMessageId: request.replyTo,
+        mentions: request.mentions,
+      };
       let content: wwebjs.MessageContent;
       if (request.media) {
         const { media, kind } = await loadOutgoingMedia(request.media, mediaMaxBytes);
@@ -70,7 +73,10 @@ export function createMessages(config: ConfigService<'mediaMaxBytes'>, session: 
       return await toOwnMessage(ctx, edited);
     },
 
-    /** Deletes the message for everyone. */
+    /**
+     * Deletes the message for everyone when WhatsApp allows it, else for the paired account only:
+     * whatsapp-web.js falls back silently.
+     */
     async delete(messageId: string): Promise<void> {
       const ctx = session.ready();
       const message = await findMessage(ctx, messageId);

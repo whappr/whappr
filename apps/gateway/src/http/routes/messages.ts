@@ -1,9 +1,10 @@
-import type {
-  EditMessageRequest,
-  MediaInput,
-  MessageResponse,
-  SendMessageRequest,
-  SetReactionRequest,
+import {
+  type EditMessageRequest,
+  type MediaInput,
+  type MessageResponse,
+  mentionToken,
+  type SendMessageRequest,
+  type SetReactionRequest,
 } from '@whappr/protocol';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -47,10 +48,25 @@ const sendMessageSchema = z
     text: z.string().min(1).optional(),
     media: mediaSchema.optional(),
     replyTo: z.string().min(1).optional(),
+    mentions: z
+      .array(z.string().regex(/^[^@\s]+@(c\.us|lid)$/, 'must be a participant id (…@c.us, …@lid)'))
+      .min(1)
+      .optional(),
   })
-  .transform(({ to, text, media, replyTo }, ctx): SendMessageRequest => {
-    if (media) return { to, media, text, replyTo };
-    if (text !== undefined) return { to, text, replyTo };
+  .transform(({ to, text, media, replyTo, mentions }, ctx): SendMessageRequest => {
+    // WhatsApp only highlights a mention whose `@user` token is in the text.
+    mentions?.forEach((id, index) => {
+      const token = mentionToken(id);
+      if (text?.includes(token)) return;
+      ctx.addIssue({
+        code: 'custom',
+        message: `text must contain ${token}`,
+        path: ['mentions', index],
+      });
+    });
+    const common = { to, replyTo, mentions };
+    if (media) return { ...common, media, text };
+    if (text !== undefined) return { ...common, text };
     ctx.addIssue({ code: 'custom', message: 'text or media is required', path: ['text'] });
     return z.NEVER;
   }) satisfies z.ZodType<SendMessageRequest>;

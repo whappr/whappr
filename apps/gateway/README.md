@@ -136,17 +136,23 @@ Every `/api/*` route requires `Authorization: Bearer <SECRET_KEY>`.
 Every route below requires the session to be `ready`, or it fails with `NOT_READY` (see [Errors](#errors)).
 Routes that return a message return it normalized, in the same shape webhook events carry.
 
-- `POST /api/messages` — send a message. `{ to, text?, media?, replyTo? }` → `201 { message }`.
+- `POST /api/messages` — send a message. `{ to, text?, media?, replyTo?, mentions? }` → `201 { message }`.
   `to` is a chat id or a phone number in international format (`"1555123456"`); `replyTo` is the id of a
-  message to quote. Without `media`, `text` is required; with it, `text` is the caption (dropped for audio,
-  which WhatsApp can't caption). See [Sending media](#sending-media).
+  message to quote. Without `media`, `text` is required; with it, `text` is the
+  caption (dropped for audio, which WhatsApp can't caption). See [Sending media](#sending-media).
+
+  `mentions` lists participant ids to @-mention (`…@c.us`, `…@lid`, as events carry them). Each must
+  appear in `text` as `@` plus the part of its id before the `@` (`@40712345678`; `mentionToken` in
+  `@whappr/protocol` builds it), or the request fails with `BAD_REQUEST`.
 
   Send an `Idempotency-Key` header to make retries safe: the message is sent once per key for 24 hours.
   Repeating the request with the same key answers with the message already sent (waiting for it if it's
   still being sent), whatever the body. A failed send forgets the key so you can retry it. Keys are kept
   in memory, at most the 10,000 most recent, so a restart forgets them.
 - `PATCH /api/messages/:id` — edit a message you sent. `{ text }` → `200 { message }`.
-- `DELETE /api/messages/:id` — delete a message for everyone. → `204`.
+- `DELETE /api/messages/:id` — try to delete a message for everyone. → `204`. When WhatsApp doesn't allow
+  that (someone else's message, unless you admin the group, or one too old), it's deleted for the paired
+  account only, with the same `204`.
 - `GET /api/messages/:id/media` — download a message's file. → `200` with the raw bytes, `Content-Type`
   set to its MIME type and `Content-Disposition` carrying its file name, if any. Files are fetched from
   WhatsApp on every call; nothing is cached.
@@ -176,6 +182,11 @@ Files are limited to `MEDIA_MAX_SIZE`, whichever way they're given.
 
 `ready`-only, like the message routes. `:chatId` is a chat id or a phone number.
 
+- `GET /api/chats/:chatId/messages?limit=50` — the chat's latest messages, sent and received, oldest
+  first. → `200 { messages }`, each normalized like webhook events carry them. The account's own
+  messages have `sender.isMe`, whichever device sent them. `limit` is 1–500 (default
+  50); older messages are loaded from the phone as needed, so large limits are slow. Fewer may come back,
+  since system messages are skipped. Use it to catch up after downtime or a failed delivery.
 - `PUT /api/chats/:chatId/typing` — show "typing…". → `204`. WhatsApp clears it after about 25 seconds or
   when a message is sent, so repeat it to keep it showing while your agent works.
 - `DELETE /api/chats/:chatId/typing` — clear it. → `204`.
@@ -316,9 +327,10 @@ same shape with a status-derived code, e.g. `UNAUTHORIZED`, `BAD_REQUEST`, `NOT_
 
 The gateway is not a full WhatsApp Web API. It exposes what a conversational agent needs:
 
-- **Supported** — direct and group chats; text, media, voice notes, locations and contacts in; text and
-  media out; replies, edits, deletes, reactions, typing indicator, read receipts and media downloads;
-  group membership events, listing and leaving groups, and deleting group chats.
+- **Supported** — direct and group chats; text, media, voice notes, locations and contacts in; text,
+  media and @-mentions out; replies, edits, deletes, reactions, typing indicator, read receipts, media
+  downloads and chat history; group membership events, listing and leaving groups, and deleting group
+  chats.
 - **Out of scope** — status updates, channels, broadcast lists, creating and administering groups, contact
   administration, polls, payments and calls. Status updates, broadcast lists and channels are never forwarded. Other message types
   the gateway doesn't model (polls, payments, ...) arrive as `unsupported` instead of being dropped.

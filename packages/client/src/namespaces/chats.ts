@@ -1,9 +1,24 @@
+import type { ListMessagesResponse, Message } from '@whappr/protocol';
 import type { RequestOptions, Transport } from '../transport.js';
 
 // WhatsApp clears "typing…" after ~25s, so `whileTyping` re-sends it a little before that.
 const TYPING_REFRESH_MS = 20_000;
 
+export interface ListMessagesInput {
+  /** 1–500, default 50. */
+  limit?: number;
+}
+
 export interface ChatsApi {
+  /**
+   * GET /api/chats/:chatId/messages — the chat's latest messages, both directions, oldest first.
+   * Fewer than `limit` may come back, since system messages are skipped.
+   */
+  listMessages(
+    chatId: string,
+    input?: ListMessagesInput,
+    options?: RequestOptions,
+  ): Promise<Message[]>;
   /** PUT /api/chats/:chatId/typing — shows "typing…" for ~25s, or until you send a message. */
   startTyping(chatId: string, options?: RequestOptions): Promise<void>;
   /** DELETE /api/chats/:chatId/typing */
@@ -36,6 +51,14 @@ export function createChatsApi(transport: Transport): ChatsApi {
   };
 
   return {
+    async listMessages(chatId, input, options) {
+      const query = input?.limit === undefined ? '' : `?limit=${input.limit}`;
+      const { messages } = await transport.request<ListMessagesResponse>(
+        { method: 'GET', path: chatPath(chatId, `/messages${query}`) },
+        options,
+      );
+      return messages;
+    },
     startTyping,
     stopTyping,
     async markAsRead(chatId, options) {

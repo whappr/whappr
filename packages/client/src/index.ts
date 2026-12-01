@@ -1,4 +1,5 @@
 export type * from '@whappr/protocol';
+export { mentionToken } from '@whappr/protocol';
 export type { WhapprClient, WhapprClientOptions } from './client.js';
 export { createWhapprClient } from './client.js';
 export {
@@ -9,7 +10,7 @@ export {
   WhapprParseError,
   WhapprTimeoutError,
 } from './errors.js';
-export type { ChatsApi } from './namespaces/chats.js';
+export type { ChatsApi, ListMessagesInput } from './namespaces/chats.js';
 export type { GroupsApi } from './namespaces/groups.js';
 export type { MessagesApi, SendOptions } from './namespaces/messages.js';
 export type { SessionApi } from './namespaces/session.js';

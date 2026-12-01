@@ -122,9 +122,29 @@ account (`id`, `phone`, `name`) once ready.
 Every `messages.*` call requires the session to be `ready`. Otherwise the gateway rejects it with the
 `NOT_READY` error code.
 
-**`client.messages.send({ to, text?, media?, replyTo? }, options?)`** — Sends a message to a chat id or a
-phone number (international format, e.g. `"1555123456"`). Set `replyTo` to a message id to send it as a
-reply. Throws `RECIPIENT_NOT_FOUND` if the number isn't on WhatsApp.
+**`client.messages.send({ to, text?, media?, replyTo?, mentions? }, options?)`** — Sends a
+message to a chat id or a phone number (international format, e.g. `"1555123456"`). Set `replyTo` to a
+message id to send it as a reply. Throws `RECIPIENT_NOT_FOUND` if the number isn't on WhatsApp.
+
+`mentions` @-mentions participants by their ids, as events carry them. Write each one in `text` as its
+`mentionToken(id)`, the way received messages spell mentions; the gateway rejects a mention whose token is
+missing.
+
+```ts
+import { mentionToken } from '@whappr/client';
+
+// In a group, reply to a message and @-mention its sender.
+const { chat, sender, id } = event.data;
+await client.messages.send({
+  to: chat.id,
+  text: `Thanks ${mentionToken(sender.id)}, I'm on it!`,
+  mentions: [sender.id],
+  replyTo: id,
+});
+```
+
+The same token is how mentions appear in a received message's `text`, so `mentionToken` also finds them
+when you replace each one with its `name`.
 
 `media` sends a file, by `url` (fetched by the gateway) or as base64 `data` with a `mimeType`; `text`
 becomes its caption. It's sent as what its MIME type implies unless you set `as`: `voice` for a voice note,
@@ -153,7 +173,9 @@ await client.messages.send(
 **`client.messages.edit(messageId, { text })`** — Edits the text of a message you previously sent. Throws
 `EDIT_NOT_ALLOWED` if WhatsApp no longer permits editing it (e.g. too old).
 
-**`client.messages.delete(messageId)`** — Deletes a message for everyone.
+**`client.messages.delete(messageId)`** — Tries to delete a message for everyone. When WhatsApp doesn't
+allow that (someone else's message outside a group you admin, or one too old), it's deleted for the
+paired account only, and the call still succeeds.
 
 **`client.messages.downloadMedia(messageId, options?)`** — Downloads a message's file as a `Blob`
 (`blob.type` is its MIME type; the file name, if any, is in the event's `media.fileName`). Throws
@@ -168,6 +190,11 @@ gateway's `MEDIA_MAX_SIZE`).
 
 Every `chats.*` call accepts a chat id or a phone number, and throws `CHAT_NOT_FOUND` for a chat that
 doesn't exist.
+
+**`client.chats.listMessages(chatId, { limit? })`** — The chat's latest messages, sent and received,
+oldest first, in the same shape events carry. `limit` is 1–500 (default 50). Fewer may come back, since
+system messages are skipped. Use it to catch up after downtime or a failed webhook: the gateway stores
+nothing, but WhatsApp does.
 
 **`client.chats.startTyping(chatId)`** / **`client.chats.stopTyping(chatId)`** — Shows or clears
 "typing…" in a chat. WhatsApp clears it by itself after about 25 seconds or when you send a message.

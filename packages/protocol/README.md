@@ -64,6 +64,8 @@ const valid = await verifyWebhook(
 - **Webhook signatures** — `signWebhook()` and `verifyWebhook()` (HMAC-SHA256 over `${timestamp}.${body}`,
   via Web Crypto; signatures older than 5 minutes are rejected by default), and the
   `WHAPPR_TIMESTAMP_HEADER` / `WHAPPR_SIGNATURE_HEADER` names.
+- **Mentions** — `mentionToken(id)`, how WhatsApp writes an @-mention of a participant in `text`
+  (`"@40712345678"` for `"40712345678@c.us"`), so you never take an id apart yourself.
 
 ## Conventions
 

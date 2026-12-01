@@ -21,7 +21,10 @@ export interface MessagesApi {
   send(input: SendMessageRequest, options?: SendOptions): Promise<Message>;
   /** PATCH /api/messages/:id */
   edit(messageId: string, input: EditMessageRequest, options?: RequestOptions): Promise<Message>;
-  /** DELETE /api/messages/:id — deletes for everyone. */
+  /**
+   * DELETE /api/messages/:id — tries to delete for everyone. When WhatsApp doesn't allow that
+   * (someone else's message outside a group you admin, or too old), deletes it for you only.
+   */
   delete(messageId: string, options?: RequestOptions): Promise<void>;
   /**
    * GET /api/messages/:id/media — the message's file. `blob.type` is its MIME type; its
