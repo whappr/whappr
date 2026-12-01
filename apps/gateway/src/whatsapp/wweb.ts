@@ -46,10 +46,9 @@ function serializeIds(values: unknown[]): string[] {
  * The serialized id of a whatsapp-web.js message key, e.g. `false_123@lid_3EB0ABC`. Throws
  * rather than returning `undefined`, so no event or response ever goes out without its id.
  *
- * WhatsApp Web's July 2026 update renamed `_serialized` to `$1`, which whatsapp-web.js 1.34.7
- * doesn't know about. Our patch (`patches/whatsapp-web.js+1.34.7.patch`) restores `_serialized`
- * on `Message` ids, but not on reaction keys (`Reaction.msgId`, which upstream doesn't normalize
- * either), so this also reads `$1` directly.
+ * WhatsApp Web's July 2026 update renamed `_serialized` to `$1`. whatsapp-web.js 1.34.8 restores
+ * `_serialized` on `Message` ids, but not on reaction keys (`Reaction.msgId` is passed through
+ * as is), so this also reads `$1` directly.
  *
  * REMOVE the `$1` fallback once whatsapp-web.js normalizes `Reaction.msgId`.
  */

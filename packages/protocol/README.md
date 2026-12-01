@@ -14,8 +14,7 @@ The wire contract of the [Whappr Gateway](https://github.com/whappr/whappr/tree/
 TypeScript types for every webhook event and every API request and response, plus the webhook signing
 helpers shared by the gateway and its clients. No dependencies; runs on Node, browsers and edge runtimes.
 
-[`@whappr/client`](https://github.com/whappr/whappr/tree/main/packages/client) and
-[`@whappr/flue`](https://github.com/whappr/whappr/tree/main/packages/flue) re-export all of its types. You
+[`@whappr/client`](https://github.com/whappr/whappr/tree/main/packages/client) re-exports all of its types. You
 only need to install it directly to verify webhooks yourself (`verifyWebhook`) or to use the event list at
 runtime (`WHAPPR_EVENT_TYPES`).
 

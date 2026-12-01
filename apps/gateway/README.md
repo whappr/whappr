@@ -13,8 +13,7 @@ Links to your WhatsApp account, sends every incoming message to your agent as a 
 your agent reply through a small REST API. Built on [whatsapp-web.js](https://wwebjs.dev/) and
 [Hono](https://hono.dev/), shipped as a Docker image.
 
-Call it from TypeScript with [`@whappr/client`](https://github.com/whappr/whappr/tree/main/packages/client),
-or connect it to Flue agents with [`@whappr/flue`](https://github.com/whappr/whappr/tree/main/packages/flue).
+Call it from TypeScript with [`@whappr/client`](https://github.com/whappr/whappr/tree/main/packages/client).
 
 ## Features
 

@@ -106,9 +106,6 @@ async function reply(message: Message) {
 }
 ```
 
-Building with [Flue](https://flueframework.com)? [`@whappr/flue`](https://github.com/whappr/whappr/tree/main/packages/flue)
-verifies webhooks for you and dispatches them to your Flue agents.
-
 ## Scope
 
 Whappr is not a full WhatsApp Web API. It exposes what a conversational agent needs:
@@ -126,7 +123,6 @@ Whappr is not a full WhatsApp Web API. It exposes what a conversational agent ne
 |---|---|
 | [`@whappr/gateway`](https://github.com/whappr/whappr/tree/main/apps/gateway) | The gateway itself, shipped as a Docker image. |
 | [`@whappr/client`](https://github.com/whappr/whappr/tree/main/packages/client) | Typed client for the gateway API. Runs on Node and edge runtimes. |
-| [`@whappr/flue`](https://github.com/whappr/whappr/tree/main/packages/flue) | Connects your [Flue](https://flueframework.com) agents to WhatsApp. |
 | [`@whappr/protocol`](https://github.com/whappr/whappr/tree/main/packages/protocol) | Shared types and webhook signing, used by all of the above. |
 
 ## Contributing
