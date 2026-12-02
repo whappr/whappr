@@ -56,7 +56,7 @@ const valid = await verifyWebhook(
   `document`, `sticker`, `location`, `contact`, `unsupported`), plus `Chat`, `Participant`, `MediaInfo` and
   `ReplyContext`.
 - **Events** — `AnyWhapprEvent`, the union of every webhook event (`message.received`, `message.edited`,
-  `message.deleted`, `reaction.added`, `reaction.removed`, `group.joined`, `group.left`,
+  `message.deleted`, `message.status`, `reaction.added`, `reaction.removed`, `group.joined`, `group.left`,
   `group.participant.joined`, `group.participant.left`), `WHAPPR_EVENT_TYPES` listing them, and
   `WebhookPayload`, the body of one delivery (a single event).
 - **API** — request/response bodies (`SendMessageRequest`, `MessageResponse`, `SessionState`, `Group`,

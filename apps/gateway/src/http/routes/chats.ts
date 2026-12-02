@@ -24,6 +24,14 @@ export function createChatsRoute(chats: Chats): Hono<AppEnv> {
       await chats.stopTyping(c.req.param('chatId'));
       return c.body(null, 204);
     })
+    .put('/:chatId/recording', async (c) => {
+      await chats.startRecording(c.req.param('chatId'));
+      return c.body(null, 204);
+    })
+    .delete('/:chatId/recording', async (c) => {
+      await chats.stopRecording(c.req.param('chatId'));
+      return c.body(null, 204);
+    })
     .post('/:chatId/read', async (c) => {
       await chats.markAsRead(c.req.param('chatId'));
       return c.body(null, 204);

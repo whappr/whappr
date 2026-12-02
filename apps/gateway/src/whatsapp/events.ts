@@ -13,6 +13,7 @@ import {
   toEditedData,
   toGroupChat,
   toReactionData,
+  toStatusData,
 } from './mappers.js';
 import type { ReadyContext, Session } from './session.js';
 import { authorIdOf, isGroupCreation, membersOf, mentionedIdsOf, recipientIdsOf } from './wweb.js';
@@ -146,6 +147,13 @@ export function createEvents(session: Session, logger: Logger) {
     enqueue('message deletion', async (ctx) => {
       const data = toDeletedData(message, await peopleOf(ctx, [senderIdOf(message)]));
       return data ? [{ type: 'message.deleted', data }] : [];
+    });
+  });
+
+  wa.on('message_ack', (message, ack) => {
+    enqueue('message status', () => {
+      const data = toStatusData(message, ack);
+      return data ? [{ type: 'message.status', data }] : [];
     });
   });
 

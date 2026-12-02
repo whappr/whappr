@@ -65,6 +65,16 @@ const envSchema = z.object({
     .transform((entries) => new Set(entries)),
   // Megabytes.
   MEDIA_MAX_SIZE: z.coerce.number().int().positive().default(64),
+  // Pair by code instead of QR: the phone number of the account to link, in international format.
+  // Unset or empty pairs by QR code.
+  PAIRING_PHONE_NUMBER: z
+    .string()
+    .trim()
+    .optional()
+    .refine((value) => !value || /^\+?[\d\s-]*\d[\d\s-]*$/.test(value), {
+      error: 'PAIRING_PHONE_NUMBER must be a phone number in international format',
+    })
+    .transform((value) => value?.replace(/\D/g, '') || undefined),
   // Unset or empty keeps whatsapp-web.js's default.
   DEVICE_NAME: z
     .string()
@@ -87,6 +97,8 @@ const configSchema = envSchema.transform((env) => ({
   mediaMaxBytes: env.MEDIA_MAX_SIZE * 1024 * 1024,
   /** The name WhatsApp shows for the gateway under Linked devices. */
   deviceName: env.DEVICE_NAME,
+  /** Digits only. Set means pairing by code instead of QR. */
+  pairingPhoneNumber: env.PAIRING_PHONE_NUMBER,
 }));
 
 export type Config = Readonly<z.infer<typeof configSchema>>;

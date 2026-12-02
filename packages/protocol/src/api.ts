@@ -1,8 +1,14 @@
-import type { Message, Participant } from './messages.js';
+import type { ContactCard, Location, Message, Participant } from './messages.js';
 
 // --- Session ---
 
-export type SessionStatus = 'starting' | 'awaiting_scan' | 'ready' | 'failed' | 'disconnected';
+export type SessionStatus =
+  | 'starting'
+  | 'awaiting_scan'
+  | 'awaiting_code'
+  | 'ready'
+  | 'failed'
+  | 'disconnected';
 
 /** The WhatsApp account the gateway is paired with. */
 export interface SessionAccount {
@@ -19,6 +25,11 @@ export interface SessionState {
   status: SessionStatus;
   /** Pairing QR code as a data URL, while `status` is `awaiting_scan`. */
   qr: string | null;
+  /**
+   * Pairing code to enter on the phone (e.g. `"ABCD1234"`), while `status` is `awaiting_code`.
+   * WhatsApp replaces it every 3 minutes.
+   */
+  code: string | null;
   /** The paired account, while `status` is `ready`. */
   account: SessionAccount | null;
   /** Why the client couldn't start or authenticate, while `status` is `failed`. */
@@ -92,19 +103,47 @@ interface SendMessageBase {
 export interface SendTextRequest extends SendMessageBase {
   text: string;
   media?: never;
+  location?: never;
+  contact?: never;
 }
 
 export interface SendMediaRequest extends SendMessageBase {
   media: MediaInput;
   /** Caption. Ignored for `voice` and `audio`, which WhatsApp can't caption. */
   text?: string;
+  location?: never;
+  contact?: never;
+}
+
+/** A pin on a map. WhatsApp can't caption it, so there's no `text`. */
+export interface SendLocationRequest extends SendMessageBase {
+  location: Location;
+  text?: never;
+  media?: never;
+  contact?: never;
 }
 
 /**
- * `POST /api/messages` → `201 MessageResponse`. With an `Idempotency-Key` header, the message is
- * sent once per key for 24h: a repeat with the same key answers with the message already sent.
+ * A contact card, as raw vCard text starting with `BEGIN:VCARD`. It can share any name and number,
+ * on WhatsApp or not.
  */
-export type SendMessageRequest = SendTextRequest | SendMediaRequest;
+export interface SendContactRequest extends SendMessageBase {
+  contact: ContactCard;
+  text?: never;
+  media?: never;
+  location?: never;
+}
+
+/**
+ * `POST /api/messages` → `201 MessageResponse`: text, a file (`media`, with `text` as its caption),
+ * a `location` or a `contact` card. With an `Idempotency-Key` header, the message is sent once per
+ * key for 24h: a repeat with the same key answers with the message already sent.
+ */
+export type SendMessageRequest =
+  | SendTextRequest
+  | SendMediaRequest
+  | SendLocationRequest
+  | SendContactRequest;
 
 /** `PATCH /api/messages/:id` → `200 MessageResponse`. */
 export interface EditMessageRequest {
@@ -134,6 +173,8 @@ export interface ListMessagesResponse {
 //   GET    /api/messages/:id/media    → 200, the raw file (Content-Type, Content-Disposition)
 //   PUT    /api/chats/:chatId/typing  → 204 (shows "typing…" for ~25s, or until a message is sent)
 //   DELETE /api/chats/:chatId/typing  → 204
+//   PUT    /api/chats/:chatId/recording → 204 (shows "recording audio…", like typing)
+//   DELETE /api/chats/:chatId/recording → 204
 //   POST   /api/chats/:chatId/read    → 204 (marks the chat as read)
 //   DELETE /api/chats/:chatId         → 204 (deletes the chat on the paired account only;
 //                                        `STILL_IN_GROUP` for a group the account hasn't left)
@@ -174,6 +215,25 @@ export interface LeaveGroupRequest {
 
 // `:groupId` must be a `…@g.us` id.
 
+// --- Contacts ---
+
+/**
+ * `GET /api/contacts/:id` → `200`. `:id` is a participant id (`…@c.us`, `…@lid`) or a phone number;
+ * `CONTACT_NOT_FOUND` for a number that isn't on WhatsApp. `name` is the contact's name as saved by
+ * the paired account, or else their own display name.
+ */
+export interface Contact extends Participant {
+  /** `true` for a WhatsApp Business account. */
+  isBusiness: boolean;
+  /** Their "About" text, unless their privacy settings hide it. */
+  about?: string;
+  /**
+   * Their profile picture, unless they have none or their privacy settings hide it. A signed
+   * WhatsApp URL that expires: download it soon rather than storing it.
+   */
+  pictureUrl?: string;
+}
+
 // --- Errors ---
 
 /** Codes the gateway defines for WhatsApp-domain failures. */
@@ -181,6 +241,7 @@ export type DomainErrorCode =
   | 'NOT_READY'
   | 'NOT_AUTHENTICATED'
   | 'RECIPIENT_NOT_FOUND'
+  | 'CONTACT_NOT_FOUND'
   | 'CHAT_NOT_FOUND'
   | 'STILL_IN_GROUP'
   | 'MESSAGE_NOT_FOUND'

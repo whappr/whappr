@@ -41,6 +41,7 @@ export interface ReadyContext {
 type State =
   | { status: 'starting' }
   | { status: 'awaiting_scan'; qr: string }
+  | { status: 'awaiting_code'; code: string }
   | { status: 'ready'; me: Me; known: Map<string, KnownIds> }
   | { status: 'failed'; error: string }
   | { status: 'disconnected' };
@@ -51,10 +52,16 @@ export type Session = ReturnType<typeof createSession>;
  * Owns the whatsapp-web.js client and its lifecycle: pairing, restarts after a disconnect, logout.
  * Every state change goes through `set`.
  */
-export function createSession(config: ConfigService<'deviceName'>, logger: Logger) {
+export function createSession(
+  config: ConfigService<'deviceName' | 'pairingPhoneNumber'>,
+  logger: Logger,
+) {
+  const phoneNumber = config.get('pairingPhoneNumber');
   const wa = new Client({
     // Left unset, whatsapp-web.js keeps its own.
     deviceName: config.get('deviceName'),
+    // Set, the client pairs by code (`code` events) instead of QR (`qr` events).
+    pairWithPhoneNumber: phoneNumber ? { phoneNumber } : undefined,
     authStrategy: new LocalAuth({ dataPath: join(DATA_DIR, 'auth') }),
     webVersionCache: { type: 'local', path: join(DATA_DIR, 'cache') },
     puppeteer: { args: ['--no-sandbox', '--disable-setuid-sandbox'] },
@@ -150,6 +157,8 @@ export function createSession(config: ConfigService<'deviceName'>, logger: Logge
       .catch((error) => logger.error({ error }, 'failed to render QR code'));
   });
 
+  wa.on('code', (code) => set({ status: 'awaiting_code', code }));
+
   // Scanned; still loading until `ready`.
   wa.on('authenticated', () => set({ status: 'starting' }));
 
@@ -181,6 +190,7 @@ export function createSession(config: ConfigService<'deviceName'>, logger: Logge
       return {
         status: state.status,
         qr: state.status === 'awaiting_scan' ? state.qr : null,
+        code: state.status === 'awaiting_code' ? state.code : null,
         ...(state.status === 'failed' && { error: state.error }),
         account:
           state.status === 'ready'

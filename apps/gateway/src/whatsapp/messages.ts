@@ -1,11 +1,13 @@
 import type { Message, SendMessageRequest } from '@whappr/protocol';
-import type wwebjs from 'whatsapp-web.js';
+import wwebjs from 'whatsapp-web.js';
 import type { ConfigService } from '../config.js';
 import { mediaTooLargeError, WhatsappError } from './errors.js';
 import { findMessage, readMessage, resolveChatId } from './lookup.js';
 import { mediaOf } from './mappers.js';
 import { loadOutgoingMedia } from './media.js';
 import type { ReadyContext, Session } from './session.js';
+
+const { Location } = wwebjs;
 
 export interface DownloadedMedia {
   data: Buffer<ArrayBuffer>;
@@ -53,6 +55,12 @@ export function createMessages(config: ConfigService<'mediaMaxBytes'>, session: 
         options.sendAudioAsVoice = kind === 'voice';
         options.sendMediaAsDocument = kind === 'document';
         content = media;
+      } else if (request.location) {
+        const { latitude, longitude, name, address } = request.location;
+        content = new Location(latitude, longitude, { name, address });
+      } else if (request.contact) {
+        // whatsapp-web.js sends text starting with `BEGIN:VCARD` as a contact card.
+        content = request.contact.vcard;
       } else {
         content = request.text;
       }

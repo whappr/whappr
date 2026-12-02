@@ -112,19 +112,22 @@ if (webhook && !webhook.ok) console.warn(`webhook failing: ${webhook.status ?? '
 ### Session
 
 **`client.session.get()`** — Reads the current WhatsApp session state (`starting`, `awaiting_scan`,
-`ready`, `failed` or `disconnected`), including the pairing QR code while awaiting a scan and the paired
-account (`id`, `phone`, `name`) once ready.
+`awaiting_code`, `ready`, `failed` or `disconnected`), including the pairing QR code (`qr`) while awaiting
+a scan, the pairing code (`code`) while awaiting one (with the gateway's `PAIRING_PHONE_NUMBER` set), and
+the paired account (`id`, `phone`, `name`) once ready.
 
-**`client.session.logout()`** — Unpairs the account. The gateway then restarts and shows a new QR code.
+**`client.session.logout()`** — Unpairs the account. The gateway then restarts and shows a new QR or
+pairing code.
 
 ### Messages
 
 Every `messages.*` call requires the session to be `ready`. Otherwise the gateway rejects it with the
 `NOT_READY` error code.
 
-**`client.messages.send({ to, text?, media?, replyTo?, mentions? }, options?)`** — Sends a
-message to a chat id or a phone number (international format, e.g. `"1555123456"`). Set `replyTo` to a
-message id to send it as a reply. Throws `RECIPIENT_NOT_FOUND` if the number isn't on WhatsApp.
+**`client.messages.send({ to, text?, media?, location?, contact?, replyTo?, mentions? }, options?)`** —
+Sends a message to a chat id or a phone number (international format, e.g. `"1555123456"`): `text`, a
+file (`media`, with `text` as its caption), a `location` or a `contact` card, one per call. Set `replyTo`
+to a message id to send it as a reply. Throws `RECIPIENT_NOT_FOUND` if the number isn't on WhatsApp.
 
 `mentions` @-mentions participants by their ids, as events carry them. Write each one in `text` as its
 `mentionToken(id)`, the way received messages spell mentions; the gateway rejects a mention whose token is
@@ -155,6 +158,17 @@ and the `MEDIA_*` errors.
 ```ts
 await client.messages.send({ to, text: 'Your invoice', media: { url: 'https://example.com/invoice.pdf' } });
 await client.messages.send({ to, media: { data: base64Audio, mimeType: 'audio/ogg; codecs=opus', as: 'voice' } });
+```
+
+`location` sends a map pin (`latitude`, `longitude`, optional `name` and `address`). `contact` sends one
+contact card as vCard text starting with `BEGIN:VCARD`, the same shape received contact messages carry:
+
+```ts
+await client.messages.send({ to, location: { latitude: 44.4268, longitude: 26.1025, name: 'Office' } });
+await client.messages.send({
+  to,
+  contact: { vcard: 'BEGIN:VCARD\nVERSION:3.0\nFN:Support\nTEL;type=CELL;waid=40712345678:+40 712 345 678\nEND:VCARD' },
+});
 ```
 
 Large files can take longer than the client's `timeoutMs`; pass `{ timeoutMs }` as `options` to extend it
@@ -203,6 +217,10 @@ nothing, but WhatsApp does.
 before it expires, and clears it afterwards. Returns whatever `task` returns. Best-effort: a failure to show
 the indicator never fails `task`.
 
+**`client.chats.startRecording(chatId)`** / **`client.chats.stopRecording(chatId)`** /
+**`client.chats.whileRecording(chatId, task)`** — The same for "recording audio…", e.g. while your agent
+generates a voice reply.
+
 **`client.chats.markAsRead(chatId)`** — Marks the chat's messages as read (blue ticks).
 
 **`client.chats.delete(chatId)`** — Deletes the chat and its history on the paired account only. A group's
@@ -225,6 +243,18 @@ delete its chat and history on the paired account. Throws `CHAT_NOT_FOUND` for a
 
 To delete the chat of a group the account already left, use `client.chats.delete(groupId)`. Deleting only
 ever affects the paired account: the group and its history stay for the other members.
+
+### Contacts
+
+**`client.contacts.get(idOrPhone)`** — A contact's profile, by participant id or phone number:
+`{ id, phone?, lid?, name?, isMe, isBusiness, about?, pictureUrl? }`. Throws `CONTACT_NOT_FOUND` for a
+number that isn't on WhatsApp, so it also checks a number before you message it. `about` and `pictureUrl`
+are left out when hidden by the contact's privacy settings; `pictureUrl` expires, so download it soon.
+
+```ts
+const contact = await client.contacts.get('40712345678');
+const greeting = contact.name ? `Hi ${contact.name}!` : 'Hi!';
+```
 
 ## Errors
 

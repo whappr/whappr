@@ -51,7 +51,8 @@ docker run -p 3000:3000 \
 The `whappr-data` volume keeps the paired session, so you only scan the QR code once.
 
 **2. Pair your WhatsApp account.** Open `http://localhost:3000`, enter your `SECRET_KEY`, and scan the QR
-code with WhatsApp on your phone (*Linked devices → Link a device*).
+code with WhatsApp on your phone (*Linked devices → Link a device*). No camera? Add
+`-e PAIRING_PHONE_NUMBER=<your number>` and enter the code the page shows instead.
 
 **3. Receive and reply.** Incoming messages are now sent to `WEBHOOK_URL`. Reply through the API:
 
@@ -111,11 +112,12 @@ async function reply(message: Message) {
 Whappr is not a full WhatsApp Web API. It exposes what a conversational agent needs:
 
 - **Supported** — direct and group chats; text, media, voice notes, locations and contacts in; text,
-  media and @-mentions out; replies, edits, deletes, reactions, typing indicator, read receipts, media
-  downloads and chat history; group membership events, listing and leaving groups, and deleting group
-  chats.
+  media, @-mentions, locations and contact cards out; replies, edits, deletes, reactions, typing and
+  recording indicators, read receipts, delivery and read statuses, media downloads and chat history;
+  contact lookup; group membership events, listing and leaving groups, and deleting group chats.
+  Incoming calls are declined automatically.
 - **Out of scope** — status updates, channels, broadcast lists, creating and administering groups, contact
-  administration, polls, payments and calls. Message types the gateway doesn't model still arrive as `unsupported` instead of
+  administration, polls, stickers out, payments and taking calls. Message types the gateway doesn't model still arrive as `unsupported` instead of
   being dropped.
 
 ## Packages

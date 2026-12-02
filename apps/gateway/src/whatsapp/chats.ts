@@ -38,6 +38,21 @@ export function createChats(session: Session) {
       return normalized.filter((message) => message !== null);
     },
 
+    /** Shows "recording audio…"; WhatsApp clears it after ~25s or when a message is sent. */
+    async startRecording(chatId: string): Promise<void> {
+      const chat = await findChat(session.ready(), chatId);
+      await chat.sendStateRecording().catch((cause) => {
+        throw new WhatsappError('Failed to update recording state', 'OPERATION_FAILED', cause);
+      });
+    },
+
+    async stopRecording(chatId: string): Promise<void> {
+      const chat = await findChat(session.ready(), chatId);
+      await chat.clearState().catch((cause) => {
+        throw new WhatsappError('Failed to update recording state', 'OPERATION_FAILED', cause);
+      });
+    },
+
     async markAsRead(chatId: string): Promise<void> {
       const chat = await findChat(session.ready(), chatId);
       const seen = await chat.sendSeen().catch((cause) => {

@@ -33,6 +33,16 @@ export interface MessageDeletedData extends MessageRef {
   sender: Participant;
 }
 
+/**
+ * How far a message the paired account sent has got. `played` is for voice notes and videos.
+ * `failed` means WhatsApp couldn't send it.
+ */
+export type MessageStatus = 'delivered' | 'read' | 'played' | 'failed';
+
+export interface MessageStatusData extends MessageRef {
+  status: MessageStatus;
+}
+
 export interface ReactionAddedData extends MessageRef {
   sender: Participant;
   emoji: string;
@@ -85,6 +95,8 @@ export type MessageReceivedEvent = WhapprEvent<'message.received', Message>;
 export type MessageEditedEvent = WhapprEvent<'message.edited', MessageEditedData>;
 /** A message was deleted for everyone. */
 export type MessageDeletedEvent = WhapprEvent<'message.deleted', MessageDeletedData>;
+/** A message the paired account sent was delivered, read, played, or failed to send. */
+export type MessageStatusEvent = WhapprEvent<'message.status', MessageStatusData>;
 /** A reaction was set — or replaced, since a participant holds one reaction per message. */
 export type ReactionAddedEvent = WhapprEvent<'reaction.added', ReactionAddedData>;
 export type ReactionRemovedEvent = WhapprEvent<'reaction.removed', ReactionRemovedData>;
@@ -103,6 +115,7 @@ export type AnyWhapprEvent =
   | MessageReceivedEvent
   | MessageEditedEvent
   | MessageDeletedEvent
+  | MessageStatusEvent
   | ReactionAddedEvent
   | ReactionRemovedEvent
   | GroupJoinedEvent
@@ -117,6 +130,7 @@ export const WHAPPR_EVENT_TYPES = [
   'message.received',
   'message.edited',
   'message.deleted',
+  'message.status',
   'reaction.added',
   'reaction.removed',
   'group.joined',

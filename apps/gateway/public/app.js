@@ -9,6 +9,7 @@ const PILLS = {
   locked: ['Locked', ''],
   unreachable: ['Unreachable', 'bad'],
   awaiting_scan: ['Waiting for scan', 'warn'],
+  awaiting_code: ['Waiting for code', 'warn'],
   starting: ['Starting', 'warn'],
   linking: ['Linking', 'warn'],
   disconnected: ['Reconnecting', 'warn'],
@@ -21,6 +22,7 @@ const $ = (id) => document.getElementById(id);
 const views = {
   login: $('view-login'),
   qr: $('view-qr'),
+  code: $('view-code'),
   progress: $('view-progress'),
   ready: $('view-ready'),
   problem: $('view-problem'),
@@ -32,6 +34,7 @@ const secretInput = $('secret-input');
 const revealButton = $('reveal-button');
 const loginError = $('login-error');
 const qrImage = $('qr-image');
+const pairingCode = $('pairing-code');
 const freshnessFill = $('freshness-fill');
 const progressTitle = $('progress-title');
 const progressText = $('progress-text');
@@ -192,8 +195,10 @@ function renderAccount(account) {
 }
 
 function render(state) {
-  // `starting` right after `awaiting_scan` means the code was scanned and WhatsApp Web is loading.
-  if (state.status === 'starting' && lastStatus === 'awaiting_scan') linking = true;
+  // `starting` right after pairing means the QR was scanned (or the code entered) and WhatsApp Web
+  // is loading.
+  const wasPairing = lastStatus === 'awaiting_scan' || lastStatus === 'awaiting_code';
+  if (state.status === 'starting' && wasPairing) linking = true;
   else if (state.status !== 'starting') linking = false;
   lastStatus = state.status;
 
@@ -209,6 +214,14 @@ function render(state) {
       }
       setPill('awaiting_scan');
       showView('qr');
+      return;
+    case 'awaiting_code':
+      // Shown in two halves, the way WhatsApp displays it: ABCD-EFGH.
+      pairingCode.textContent = state.code
+        ? `${state.code.slice(0, 4)}-${state.code.slice(4)}`
+        : '';
+      setPill('awaiting_code');
+      showView('code');
       return;
     case 'ready':
       renderAccount(state.account);

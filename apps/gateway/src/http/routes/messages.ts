@@ -48,12 +48,41 @@ const sendMessageSchema = z
     text: z.string().min(1).optional(),
     media: mediaSchema.optional(),
     replyTo: z.string().min(1).optional(),
+    location: z
+      .object({
+        latitude: z.number().min(-90).max(90),
+        longitude: z.number().min(-180).max(180),
+        name: z.string().min(1).optional(),
+        address: z.string().min(1).optional(),
+      })
+      .optional(),
+    contact: z
+      .object({
+        // Anything else whatsapp-web.js would send as plain text, not as a card.
+        vcard: z.string().trim().startsWith('BEGIN:VCARD', 'must start with BEGIN:VCARD'),
+      })
+      .optional(),
     mentions: z
       .array(z.string().regex(/^[^@\s]+@(c\.us|lid)$/, 'must be a participant id (…@c.us, …@lid)'))
       .min(1)
       .optional(),
   })
-  .transform(({ to, text, media, replyTo, mentions }, ctx): SendMessageRequest => {
+  .transform((body, ctx): SendMessageRequest => {
+    const { to, text, media, location, contact, replyTo, mentions } = body;
+    // One kind of message per request. `text` goes alone, or as the caption of `media`.
+    const kinds = (['media', 'location', 'contact'] as const).filter(
+      (kind) => body[kind] !== undefined,
+    );
+    for (const kind of kinds.slice(1)) {
+      ctx.addIssue({ code: 'custom', message: `can't be sent with ${kinds[0]}`, path: [kind] });
+    }
+    if (text !== undefined && (location || contact)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `can't be sent with ${location ? 'location' : 'contact'}`,
+        path: ['text'],
+      });
+    }
     // WhatsApp only highlights a mention whose `@user` token is in the text.
     mentions?.forEach((id, index) => {
       const token = mentionToken(id);
@@ -66,8 +95,14 @@ const sendMessageSchema = z
     });
     const common = { to, replyTo, mentions };
     if (media) return { ...common, media, text };
+    if (location) return { ...common, location };
+    if (contact) return { ...common, contact };
     if (text !== undefined) return { ...common, text };
-    ctx.addIssue({ code: 'custom', message: 'text or media is required', path: ['text'] });
+    ctx.addIssue({
+      code: 'custom',
+      message: 'text, media, location or contact is required',
+      path: ['text'],
+    });
     return z.NEVER;
   }) satisfies z.ZodType<SendMessageRequest>;
 

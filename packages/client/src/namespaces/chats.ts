@@ -1,8 +1,9 @@
 import type { ListMessagesResponse, Message } from '@whappr/protocol';
 import type { RequestOptions, Transport } from '../transport.js';
 
-// WhatsApp clears "typing…" after ~25s, so `whileTyping` re-sends it a little before that.
-const TYPING_REFRESH_MS = 20_000;
+// WhatsApp clears "typing…" and "recording audio…" after ~25s, so `whileTyping` and
+// `whileRecording` re-send it a little before that.
+const STATE_REFRESH_MS = 20_000;
 
 export interface ListMessagesInput {
   /** 1–500, default 50. */
@@ -23,6 +24,13 @@ export interface ChatsApi {
   startTyping(chatId: string, options?: RequestOptions): Promise<void>;
   /** DELETE /api/chats/:chatId/typing */
   stopTyping(chatId: string, options?: RequestOptions): Promise<void>;
+  /**
+   * PUT /api/chats/:chatId/recording — shows "recording audio…" for ~25s, or until you send a
+   * message.
+   */
+  startRecording(chatId: string, options?: RequestOptions): Promise<void>;
+  /** DELETE /api/chats/:chatId/recording */
+  stopRecording(chatId: string, options?: RequestOptions): Promise<void>;
   /** POST /api/chats/:chatId/read — marks the chat's messages as read. */
   markAsRead(chatId: string, options?: RequestOptions): Promise<void>;
   /**
@@ -36,19 +44,46 @@ export interface ChatsApi {
    * through unchanged.
    */
   whileTyping<T>(chatId: string, task: () => Promise<T>): Promise<T>;
+  /**
+   * Shows "recording audio…" in the chat for as long as `task` runs, e.g. while generating a voice
+   * reply, then clears it. Best-effort, like `whileTyping`.
+   */
+  whileRecording<T>(chatId: string, task: () => Promise<T>): Promise<T>;
 }
 
 function chatPath(chatId: string, suffix = ''): string {
   return `/api/chats/${encodeURIComponent(chatId)}${suffix}`;
 }
 
+type ChatState = 'typing' | 'recording';
+
 export function createChatsApi(transport: Transport): ChatsApi {
-  const startTyping = async (chatId: string, options?: RequestOptions): Promise<void> => {
-    await transport.request({ method: 'PUT', path: chatPath(chatId, '/typing') }, options);
+  const setState = async (
+    method: 'PUT' | 'DELETE',
+    state: ChatState,
+    chatId: string,
+    options?: RequestOptions,
+  ): Promise<void> => {
+    await transport.request({ method, path: chatPath(chatId, `/${state}`) }, options);
   };
-  const stopTyping = async (chatId: string, options?: RequestOptions): Promise<void> => {
-    await transport.request({ method: 'DELETE', path: chatPath(chatId, '/typing') }, options);
-  };
+
+  /** Shows `state` while `task` runs, refreshing it before WhatsApp clears it, then clears it. */
+  async function whileState<T>(state: ChatState, chatId: string, task: () => Promise<T>) {
+    const show = () => setState('PUT', state, chatId).catch(() => {});
+    let inFlight = show();
+    const timer = setInterval(() => {
+      inFlight = show();
+    }, STATE_REFRESH_MS);
+
+    try {
+      return await task();
+    } finally {
+      clearInterval(timer);
+      // A request to show it landing after the clear would show the indicator again.
+      await inFlight;
+      await setState('DELETE', state, chatId).catch(() => {});
+    }
+  }
 
   return {
     async listMessages(chatId, input, options) {
@@ -59,29 +94,17 @@ export function createChatsApi(transport: Transport): ChatsApi {
       );
       return messages;
     },
-    startTyping,
-    stopTyping,
+    startTyping: (chatId, options) => setState('PUT', 'typing', chatId, options),
+    stopTyping: (chatId, options) => setState('DELETE', 'typing', chatId, options),
+    startRecording: (chatId, options) => setState('PUT', 'recording', chatId, options),
+    stopRecording: (chatId, options) => setState('DELETE', 'recording', chatId, options),
     async markAsRead(chatId, options) {
       await transport.request({ method: 'POST', path: chatPath(chatId, '/read') }, options);
     },
     async delete(chatId, options) {
       await transport.request({ method: 'DELETE', path: chatPath(chatId) }, options);
     },
-    async whileTyping(chatId, task) {
-      const show = () => startTyping(chatId).catch(() => {});
-      let inFlight = show();
-      const timer = setInterval(() => {
-        inFlight = show();
-      }, TYPING_REFRESH_MS);
-
-      try {
-        return await task();
-      } finally {
-        clearInterval(timer);
-        // A "typing" request landing after the stop would show the indicator again.
-        await inFlight;
-        await stopTyping(chatId).catch(() => {});
-      }
-    },
+    whileTyping: (chatId, task) => whileState('typing', chatId, task),
+    whileRecording: (chatId, task) => whileState('recording', chatId, task),
   };
 }

@@ -11,6 +11,7 @@ export {
   WhapprTimeoutError,
 } from './errors.js';
 export type { ChatsApi, ListMessagesInput } from './namespaces/chats.js';
+export type { ContactsApi } from './namespaces/contacts.js';
 export type { GroupsApi } from './namespaces/groups.js';
 export type { MessagesApi, SendOptions } from './namespaces/messages.js';
 export type { SessionApi } from './namespaces/session.js';

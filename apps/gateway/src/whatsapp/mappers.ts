@@ -7,6 +7,8 @@ import type {
   MessageDeletedData,
   MessageEditedData,
   MessageKind,
+  MessageStatus,
+  MessageStatusData,
   Participant,
   ReactionAddedData,
   ReplyContext,
@@ -27,7 +29,7 @@ import {
 // Pure functions from whatsapp-web.js structures to protocol types. Whatever has to be fetched from
 // WhatsApp Web first (a quoted message, contact names) is passed in, see `readMessage`.
 
-const { MessageTypes } = wwebjs;
+const { MessageAck, MessageTypes } = wwebjs;
 
 // whatsapp-web.js types not listed here aren't user content (system notifications, protocol
 // messages, revocations, ...) and are dropped. Albums too: their items arrive as separate
@@ -237,6 +239,22 @@ export function toDeletedData(message: wwebjs.Message, people: People): MessageD
   const chat = chatOf(message);
   if (!chat) return null;
   return { messageId: messageIdOf(message.id), chat, sender: senderOf(message, people) };
+}
+
+// Acks not listed (pending, reached WhatsApp's server) aren't reported.
+const STATUS_BY_ACK: Partial<Record<number, MessageStatus>> = {
+  [MessageAck.ACK_ERROR]: 'failed',
+  [MessageAck.ACK_DEVICE]: 'delivered',
+  [MessageAck.ACK_READ]: 'read',
+  [MessageAck.ACK_PLAYED]: 'played',
+};
+
+/** `null` unless the account sent the message, it's user content, and the ack is reported. */
+export function toStatusData(message: wwebjs.Message, ack: number): MessageStatusData | null {
+  const status = STATUS_BY_ACK[ack];
+  const chat = chatOf(message);
+  if (!status || !chat || !message.fromMe || !isUserMessage(message)) return null;
+  return { messageId: messageIdOf(message.id), chat, status };
 }
 
 /** An empty `emoji` means the reaction was removed. */

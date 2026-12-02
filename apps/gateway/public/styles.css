@@ -363,6 +363,17 @@ main {
   height: auto;
   image-rendering: pixelated;
 }
+.pairing-code {
+  margin: 0;
+  padding: 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
 .steps {
   margin: 0;
   padding-left: 18px;

@@ -82,7 +82,8 @@ must be writable by uid 1000, the `node` user the gateway runs as.
 ## Usage
 
 1. Open `http://localhost:3000`, enter your `SECRET_KEY`, and scan the QR code with WhatsApp on your phone
-   (*Linked devices → Link a device*).
+   (*Linked devices → Link a device*). With no camera at hand, set `PAIRING_PHONE_NUMBER` instead: the page
+   shows an 8-character code to enter on the phone (*Link a device → Link with phone number instead*).
 2. Incoming messages are now sent to `WEBHOOK_URL` (see [Webhook events](#webhook-events)).
 3. Your agent replies through the API:
 
@@ -103,9 +104,10 @@ curl -X POST http://localhost:3000/api/messages \
 | `LOG_LEVEL` | Log verbosity: `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` (default `info`). |
 | `FILTER_EVENT_TYPES` | Comma-separated event types to send, e.g. `message.received,reaction.added` (default: all). |
 | `FILTER_CHAT_IDS` | Comma-separated chats to send events for: phone numbers or chat ids, e.g. `40712345678,120363…@g.us` (default: all). See [Filtering events](#filtering-events). |
-| `FILTER_SENDER_IDS` | Comma-separated senders to send events for, in direct and group chats: phone numbers or sender ids, e.g. `40712345678,…@lid` (default: all). Group events have no sender and aren't affected. See [Filtering events](#filtering-events). |
+| `FILTER_SENDER_IDS` | Comma-separated senders to send events for, in direct and group chats: phone numbers or sender ids, e.g. `40712345678,…@lid` (default: all). Group and `message.status` events have no sender and aren't affected. See [Filtering events](#filtering-events). |
 | `MEDIA_MAX_SIZE` | Largest file, in megabytes, the gateway sends or downloads (default `64`). Files pass through the browser in memory as base64. Doesn't affect webhooks, which only carry media metadata. |
 | `DEVICE_NAME` | The name WhatsApp shows for the gateway under Linked devices, set when pairing (default: whatsapp-web.js's own). |
+| `PAIRING_PHONE_NUMBER` | Pair by code instead of QR: the phone number of the account to link, in international format, e.g. `40712345678`. The code shows on the pairing page and in `GET /api/session` (see [Session states](#session-states)). Only used while unpaired. |
 
 ## API
 
@@ -136,10 +138,11 @@ Every `/api/*` route requires `Authorization: Bearer <SECRET_KEY>`.
 Every route below requires the session to be `ready`, or it fails with `NOT_READY` (see [Errors](#errors)).
 Routes that return a message return it normalized, in the same shape webhook events carry.
 
-- `POST /api/messages` — send a message. `{ to, text?, media?, replyTo?, mentions? }` → `201 { message }`.
-  `to` is a chat id or a phone number in international format (`"1555123456"`); `replyTo` is the id of a
-  message to quote. Without `media`, `text` is required; with it, `text` is the
-  caption (dropped for audio, which WhatsApp can't caption). See [Sending media](#sending-media).
+- `POST /api/messages` — send a message. `{ to, text?, media?, location?, contact?, replyTo?, mentions? }`
+  → `201 { message }`. `to` is a chat id or a phone number in international format (`"1555123456"`);
+  `replyTo` is the id of a message to quote. Send one kind of message per request: `text` alone, `media`
+  with `text` as its caption (dropped for audio, which WhatsApp can't caption), a `location`, or a
+  `contact` card. See [Sending media](#sending-media) and [Locations and contact cards](#locations-and-contact-cards).
 
   `mentions` lists participant ids to @-mention (`…@c.us`, `…@lid`, as events carry them). Each must
   appear in `text` as `@` plus the part of its id before the `@` (`@40712345678`; `mentionToken` in
@@ -178,6 +181,18 @@ or inline as base64:
 
 Files are limited to `MEDIA_MAX_SIZE`, whichever way they're given.
 
+#### Locations and contact cards
+
+```jsonc
+{ "to": "1555123456", "location": { "latitude": 44.4268, "longitude": 26.1025, "name": "Office", "address": "Str. Exemplu 1" } }
+{ "to": "1555123456", "contact": { "vcard": "BEGIN:VCARD\nVERSION:3.0\nFN:Support\nTEL;type=CELL;waid=40712345678:+40 712 345 678\nEND:VCARD" } }
+```
+
+`location` takes `latitude` (−90 to 90), `longitude` (−180 to 180), and an optional `name` and `address`.
+`contact` takes one vCard, the same shape received contact messages carry, so it can share any name and
+number, on WhatsApp or not. It must start with `BEGIN:VCARD`; the `waid` parameter on `TEL` makes the
+card offer to message that number on WhatsApp. Neither takes `text`.
+
 ### Chats
 
 `ready`-only, like the message routes. `:chatId` is a chat id or a phone number.
@@ -190,6 +205,8 @@ Files are limited to `MEDIA_MAX_SIZE`, whichever way they're given.
 - `PUT /api/chats/:chatId/typing` — show "typing…". → `204`. WhatsApp clears it after about 25 seconds or
   when a message is sent, so repeat it to keep it showing while your agent works.
 - `DELETE /api/chats/:chatId/typing` — clear it. → `204`.
+- `PUT /api/chats/:chatId/recording` / `DELETE /api/chats/:chatId/recording` — show or clear "recording
+  audio…", e.g. while your agent generates a voice reply. → `204`. Clears itself like typing does.
 - `POST /api/chats/:chatId/read` — mark the chat's messages as read (blue ticks). → `204`.
 - `DELETE /api/chats/:chatId` — delete the chat and its history on the paired account only. → `204`.
   A group's chat can only be deleted once the account left it (e.g. after being removed):
@@ -215,6 +232,22 @@ Anyone can add the account to a group, and WhatsApp offers no way to refuse. Dec
 in is up to you: check `participants` on `group.joined` (or with `GET /api/groups/:groupId`) and
 leave the groups you don't want to be in.
 
+### Contacts
+
+`ready`-only.
+
+- `GET /api/contacts/:id` — a contact's profile. `:id` is a participant id (`…@c.us`, `…@lid`, as events
+  carry them) or a phone number. → `200 { id, phone?, lid?, name?, isMe, isBusiness, about?, pictureUrl? }`.
+  `CONTACT_NOT_FOUND` for a phone number that isn't on WhatsApp, so it also checks a number before you
+  message it. `name` is the contact's name as saved by the paired account, or else their own display name.
+  `about` and `pictureUrl` are left out when the contact has none or their privacy settings hide them.
+  `pictureUrl` is a signed WhatsApp URL that expires: download it soon rather than storing it.
+
+### Calls
+
+The gateway declines every incoming call, voice or video, as soon as it rings: an agent can't take
+calls. The caller sees the call declined, and nothing is sent to your webhook.
+
 `GET /` serves the bundled pairing/status UI (`public/index.html`). It isn't part of the API.
 
 ## Webhook events
@@ -234,6 +267,7 @@ route on `data.chat.id` regardless of the event type.
 | `message.received` | A message someone else sent to the paired account. |
 | `message.edited` | `messageId`, `chat`, `sender`, `text`, `previousText`, `mentions`, `mentionsMe` (for the new `text`). |
 | `message.deleted` | `messageId`, `chat`, `sender` — deleted for everyone. |
+| `message.status` | `messageId`, `chat`, `status` — a message the paired account sent was `delivered`, `read`, `played` (voice notes and videos) or `failed` to send. |
 | `reaction.added` | `messageId`, `chat`, `sender`, `emoji`. Also sent when a reaction is replaced. |
 | `reaction.removed` | `messageId`, `chat`, `sender`. |
 | `group.joined` | `chat`, `author?`, `participants` — the account was added to a group, or was a member when it was created. |
@@ -263,6 +297,10 @@ A person's `id` is the same in every event: phone-based (`…@c.us`) when WhatsA
 else their privacy id (`…@lid`). `phone` and `lid` carry whichever of the two WhatsApp knows. A mention's
 `id` is the exception: exactly as written in `text`.
 
+`message.status` follows the ticks WhatsApp shows: each status arrives once the message reaches it, in
+that order, and some may be skipped (e.g. straight to `read`). In groups, it's the overall status
+WhatsApp shows for the message, not one per member. The recipient's privacy settings can hide `read`.
+
 Bot commands (`/subscribe daily`) are plain `message.received` text: parse `data.text` in your handler.
 
 ### Filtering events
@@ -278,8 +316,8 @@ addresses it by its privacy id (`…@lid`). Phone numbers aren't looked up, so w
 `@c.us` ids. To find a chat id, run with `LOG_LEVEL=debug`: every event skipped for its chat is logged with
 its `chatId`.
 
-`FILTER_SENDER_IDS` matches `sender.id`, in direct and group chats alike. Group events have no sender, so
-it doesn't filter them: use `FILTER_EVENT_TYPES` and `FILTER_CHAT_IDS` for those. It takes phone numbers and sender
+`FILTER_SENDER_IDS` matches `sender.id`, in direct and group chats alike. Group events and `message.status`
+have no sender, so it doesn't filter them: use `FILTER_EVENT_TYPES` and `FILTER_CHAT_IDS` for those. It takes phone numbers and sender
 ids (`…@c.us`, `…@lid`), and matches `@lid` senders the same way. In groups WhatsApp often names senders by
 `@lid`, so list their phone number or `@c.us` id. Events skipped for their sender are logged at `debug` with
 their `senderId`. Your own reactions, edits and deletions have you as sender, so list your own number to keep
@@ -290,12 +328,13 @@ events.
 
 ## Session states
 
-`GET /api/session` returns `{ status, qr, account, error? }`. `status` is one of:
+`GET /api/session` returns `{ status, qr, code, account, error? }`. `status` is one of:
 
 | Status | Meaning |
 |---|---|
-| `starting` | Starting whatsapp-web.js, or loading WhatsApp Web after a scan. |
+| `starting` | Starting whatsapp-web.js, or loading WhatsApp Web after pairing. |
 | `awaiting_scan` | QR ready. `qr` is a data URL to render or scan. |
+| `awaiting_code` | Pairing code ready, with `PAIRING_PHONE_NUMBER` set. `code` (e.g. `"ABCD1234"`) is entered on the phone under *Link a device → Link with phone number instead*. WhatsApp replaces it every 3 minutes. |
 | `ready` | Connected. Messages can be sent. `account` is the paired account: `{ id, phone, name? }`, with `phone` in international format without `+`. It is `null` in every other state. |
 | `failed` | The client couldn't start, or WhatsApp rejected authentication. See `error` and the logs. |
 | `disconnected` | Session dropped. The gateway restarts it automatically. |
@@ -309,6 +348,7 @@ Every error response is `{ error: { code, message } }`. Domain-specific codes:
 | `NOT_READY` | 503 | Session isn't `ready` yet. |
 | `NOT_AUTHENTICATED` | 409 | `POST /api/session/logout` called with no authenticated session. |
 | `RECIPIENT_NOT_FOUND` | 422 | The phone number in `to` isn't on WhatsApp. |
+| `CONTACT_NOT_FOUND` | 404 | `GET /api/contacts/:id` for a phone number that isn't on WhatsApp, or an id that isn't a person's. |
 | `CHAT_NOT_FOUND` | 404 | No such chat, or one the gateway doesn't handle (status updates, channels). For `/api/groups`, also a group the account isn't in. |
 | `STILL_IN_GROUP` | 409 | `DELETE /api/chats/:chatId` on a group the account is still a member of. |
 | `MESSAGE_NOT_FOUND` | 404 | No message with that id (also for `replyTo`). |
@@ -328,11 +368,12 @@ same shape with a status-derived code, e.g. `UNAUTHORIZED`, `BAD_REQUEST`, `NOT_
 The gateway is not a full WhatsApp Web API. It exposes what a conversational agent needs:
 
 - **Supported** — direct and group chats; text, media, voice notes, locations and contacts in; text,
-  media and @-mentions out; replies, edits, deletes, reactions, typing indicator, read receipts, media
-  downloads and chat history; group membership events, listing and leaving groups, and deleting group
-  chats.
+  media, @-mentions, locations and contact cards out; replies, edits, deletes, reactions, typing and
+  recording indicators, read receipts, delivery and read statuses, media downloads and chat history;
+  contact lookup; group membership events, listing and leaving groups, and deleting group chats.
+  Incoming calls are declined automatically.
 - **Out of scope** — status updates, channels, broadcast lists, creating and administering groups, contact
-  administration, polls, payments and calls. Status updates, broadcast lists and channels are never forwarded. Other message types
+  administration, polls, stickers out, payments and taking calls. Status updates, broadcast lists and channels are never forwarded. Other message types
   the gateway doesn't model (polls, payments, ...) arrive as `unsupported` instead of being dropped.
 
 ## Development

@@ -1,5 +1,6 @@
 import type { HealthResponse } from '@whappr/protocol';
 import { type ChatsApi, createChatsApi } from './namespaces/chats.js';
+import { type ContactsApi, createContactsApi } from './namespaces/contacts.js';
 import { createGroupsApi, type GroupsApi } from './namespaces/groups.js';
 import { createMessagesApi, type MessagesApi } from './namespaces/messages.js';
 import { createSessionApi, type SessionApi } from './namespaces/session.js';
@@ -22,6 +23,7 @@ export interface WhapprClient {
   readonly session: SessionApi;
   readonly messages: MessagesApi;
   readonly chats: ChatsApi;
+  readonly contacts: ContactsApi;
   readonly groups: GroupsApi;
 }
 
@@ -45,6 +47,7 @@ export function createWhapprClient(options: WhapprClientOptions): WhapprClient {
     session: createSessionApi(transport),
     messages: createMessagesApi(transport),
     chats: createChatsApi(transport),
+    contacts: createContactsApi(transport),
     groups: createGroupsApi(transport),
   };
 }

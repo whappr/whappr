@@ -11,6 +11,7 @@ import type { Whatsapp } from '../whatsapp/index.js';
 import { handleError } from './errors.js';
 import { requestLogger } from './middlewares.js';
 import { createChatsRoute } from './routes/chats.js';
+import { createContactsRoute } from './routes/contacts.js';
 import { createGroupsRoute } from './routes/groups.js';
 import { createMessagesRoute } from './routes/messages.js';
 import { createSessionRoute } from './routes/session.js';
@@ -55,6 +56,7 @@ export function createApp(
   app.route('/api/session', createSessionRoute(whatsapp.session));
   app.route('/api/messages', createMessagesRoute(config, whatsapp.messages));
   app.route('/api/chats', createChatsRoute(whatsapp.chats));
+  app.route('/api/contacts', createContactsRoute(whatsapp.contacts));
   app.route('/api/groups', createGroupsRoute(whatsapp.groups));
 
   app.notFound((c) => c.json({ error: { code: 'NOT_FOUND', message: 'Not Found' } }, 404));
