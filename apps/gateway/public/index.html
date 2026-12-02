@@ -36,12 +36,6 @@
       </div>
       <div class="header-actions">
         <span class="pill" id="status-pill" role="status">Loading</span>
-        <button class="icon-button" id="lock-button" type="button" aria-label="Lock" title="Lock" hidden>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-            <rect x="5" y="11" width="14" height="10" rx="2.5" />
-            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-          </svg>
-        </button>
       </div>
     </header>
 
@@ -53,13 +47,13 @@
             <path d="M8 11V8a4 4 0 0 1 8 0v3" />
           </svg>
         </div>
-        <h1 tabindex="-1">Gateway locked</h1>
+        <h1 tabindex="-1">Enter your secret key</h1>
         <p>Enter the <code>SECRET_KEY</code> the gateway was started with.</p>
         <div class="field">
           <input id="secret-input" type="password" placeholder="SECRET_KEY" autocomplete="off" spellcheck="false" aria-label="Secret key" />
           <button id="reveal-button" type="button" aria-pressed="false">Show</button>
         </div>
-        <button class="button" type="submit">Unlock</button>
+        <button class="button" type="submit">Continue</button>
         <p class="error" id="login-error" aria-live="polite"></p>
       </form>
 
@@ -139,12 +133,12 @@
           </span>
         </div>
         <p class="webhook" id="webhook-status">Incoming messages are forwarded to your webhook.</p>
-        <button class="button ghost" id="logout-button" type="button">Log out</button>
+        <button class="button ghost" id="logout-button" type="button">Unlink account</button>
         <div class="confirm" id="logout-confirm" hidden>
           <p>This unlinks the gateway from WhatsApp. You'll need to scan a new QR code to use it again.</p>
           <div class="confirm-actions">
             <button class="button plain" id="logout-cancel" type="button">Cancel</button>
-            <button class="button danger" id="logout-confirm-button" type="button">Log out</button>
+            <button class="button danger" id="logout-confirm-button" type="button">Unlink</button>
           </div>
         </div>
         <p class="error" id="logout-error" aria-live="polite"></p>

@@ -149,20 +149,6 @@ header {
 .pill[data-tone='bad'] {
   color: var(--bad);
 }
-.icon-button {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-}
-.icon-button:hover {
-  color: var(--ink);
-}
 
 main {
   flex: 1;

@@ -6,7 +6,7 @@ const QR_REFRESH_DEFAULT_MS = 20000;
 const SECRET_STORAGE_KEY = 'whappr-secret';
 
 const PILLS = {
-  locked: ['Locked', ''],
+  locked: ['Key required', ''],
   unreachable: ['Unreachable', 'bad'],
   awaiting_scan: ['Waiting for scan', 'warn'],
   awaiting_code: ['Waiting for code', 'warn'],
@@ -31,7 +31,6 @@ const views = {
 };
 const statusPill = $('status-pill');
 const favicon = $('favicon');
-const lockButton = $('lock-button');
 const secretInput = $('secret-input');
 const revealButton = $('reveal-button');
 const loginError = $('login-error');
@@ -82,7 +81,6 @@ function setSecret(secret) {
     if (secret) sessionStorage.setItem(SECRET_STORAGE_KEY, secret);
     else sessionStorage.removeItem(SECRET_STORAGE_KEY);
   } catch {}
-  lockButton.hidden = !secret;
 }
 
 function showView(name) {
@@ -369,11 +367,6 @@ revealButton.addEventListener('click', () => {
   secretInput.focus();
 });
 
-lockButton.addEventListener('click', () => {
-  clearTimeout(pollTimer);
-  showLocked();
-});
-
 logoutButton.addEventListener('click', () => {
   logoutButton.hidden = true;
   logoutConfirm.hidden = false;
@@ -389,15 +382,15 @@ $('logout-cancel').addEventListener('click', () => {
 logoutConfirmButton.addEventListener('click', async () => {
   logoutError.textContent = '';
   logoutConfirmButton.disabled = true;
-  logoutConfirmButton.textContent = 'Logging out…';
+  logoutConfirmButton.textContent = 'Unlinking…';
   try {
     const response = await api('/api/session/logout', { method: 'POST' });
-    if (response && !response.ok) logoutError.textContent = 'Log out failed. Try again.';
+    if (response && !response.ok) logoutError.textContent = 'Unlink failed. Try again.';
   } catch {
-    logoutError.textContent = 'Log out failed. Try again.';
+    logoutError.textContent = 'Unlink failed. Try again.';
   }
   logoutConfirmButton.disabled = false;
-  logoutConfirmButton.textContent = 'Log out';
+  logoutConfirmButton.textContent = 'Unlink';
   poll();
 });
 
@@ -425,6 +418,5 @@ document.addEventListener('visibilitychange', () => {
   else poll();
 });
 
-setSecret(getSecret());
 poll();
 void refreshHealth();
