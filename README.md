@@ -52,7 +52,8 @@ The `whappr-data` volume keeps the paired session, so you only scan the QR code 
 
 **2. Pair your WhatsApp account.** Open `http://localhost:3000`, enter your `SECRET_KEY`, and scan the QR
 code with WhatsApp on your phone (*Linked devices → Link a device*). No camera? Add
-`-e PAIRING_PHONE_NUMBER=<your number>` and enter the code the page shows instead.
+`-e PAIRING_PHONE_NUMBER=<your number>`, click *Send pairing code*, and enter the code the page shows
+instead.
 
 **3. Receive and reply.** Incoming messages are now sent to `WEBHOOK_URL`. Reply through the API:
 

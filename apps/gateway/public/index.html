@@ -73,7 +73,7 @@
         </ol>
         <div class="freshness">
           <span class="freshness-bar"><span id="freshness-fill"></span></span>
-          <span>Refreshes automatically</span>
+          <span id="qr-expiry"></span>
         </div>
       </section>
 
@@ -85,7 +85,20 @@
           <li>Go to <b>Settings → Linked devices → Link a device</b></li>
           <li>Tap <b>Link with phone number instead</b> and enter this code</li>
         </ol>
-        <div class="freshness"><span>Refreshes every 3 minutes</span></div>
+        <div class="freshness"><span id="code-expiry"></span></div>
+      </section>
+
+      <section class="view" id="view-pair" hidden>
+        <div class="badge">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+            <path d="M11 18.5h2" />
+          </svg>
+        </div>
+        <h1 id="pair-title" tabindex="-1"></h1>
+        <p id="pair-text"></p>
+        <button class="button" id="pair-button" type="button"></button>
+        <p class="error" id="pair-error" aria-live="polite"></p>
       </section>
 
       <section class="view" id="view-progress" hidden>

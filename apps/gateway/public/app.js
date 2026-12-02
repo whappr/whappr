@@ -10,6 +10,7 @@ const PILLS = {
   unreachable: ['Unreachable', 'bad'],
   awaiting_scan: ['Waiting for scan', 'warn'],
   awaiting_code: ['Waiting for code', 'warn'],
+  pairing_required: ['Not linked', 'warn'],
   starting: ['Starting', 'warn'],
   linking: ['Linking', 'warn'],
   disconnected: ['Reconnecting', 'warn'],
@@ -23,6 +24,7 @@ const views = {
   login: $('view-login'),
   qr: $('view-qr'),
   code: $('view-code'),
+  pair: $('view-pair'),
   progress: $('view-progress'),
   ready: $('view-ready'),
   problem: $('view-problem'),
@@ -36,6 +38,12 @@ const loginError = $('login-error');
 const qrImage = $('qr-image');
 const pairingCode = $('pairing-code');
 const freshnessFill = $('freshness-fill');
+const qrExpiry = $('qr-expiry');
+const codeExpiry = $('code-expiry');
+const pairTitle = $('pair-title');
+const pairText = $('pair-text');
+const pairButton = $('pair-button');
+const pairError = $('pair-error');
 const progressTitle = $('progress-title');
 const progressText = $('progress-text');
 const webhookStatus = $('webhook-status');
@@ -59,6 +67,7 @@ let linking = false;
 let qrChangedAt = 0;
 let pollTimer = null;
 let polling = false;
+let pairRequesting = false;
 
 function getSecret() {
   try {
@@ -112,6 +121,36 @@ function restartFreshness(durationMs) {
   void freshnessFill.offsetWidth;
   freshnessFill.style.animation = '';
   freshnessFill.style.animationDuration = `${durationMs}ms`;
+}
+
+// `m:ss` until `iso`, clamped at zero: the browser's clock may run slightly ahead of the gateway's.
+function timeLeft(iso) {
+  const seconds = Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function expiryText(pairing) {
+  return pairing?.expiresAt ? `Expires in ${timeLeft(pairing.expiresAt)}` : '';
+}
+
+// The pairing window has ended: a new one starts only from this button, so the phone gets a
+// new code only when someone is there to enter it.
+function renderPair(pairing, error) {
+  const byCode = pairing?.method === 'code';
+  pairTitle.textContent = byCode ? 'Link with a pairing code' : 'The QR code expired';
+  pairText.textContent = byCode
+    ? 'On your phone, open WhatsApp → Settings → Linked devices → Link a device → Link with phone number instead. Then send a code: it is valid for 3 minutes.'
+    : 'On your phone, open WhatsApp → Settings → Linked devices → Link a device. Then show a new QR code.';
+  const retryAt = pairing?.retryAt;
+  pairButton.disabled = pairRequesting || Boolean(retryAt);
+  pairButton.textContent = retryAt
+    ? `New code in ${timeLeft(retryAt)}`
+    : byCode
+      ? 'Send pairing code'
+      : 'Show new QR code';
+  if (error) pairError.textContent = error;
+  setPill('pairing_required');
+  showView('pair');
 }
 
 function showLocked(message = '') {
@@ -198,6 +237,7 @@ function render(state) {
   // `starting` right after pairing means the QR was scanned (or the code entered) and WhatsApp Web
   // is loading.
   const wasPairing = lastStatus === 'awaiting_scan' || lastStatus === 'awaiting_code';
+  const entered = state.status !== lastStatus;
   if (state.status === 'starting' && wasPairing) linking = true;
   else if (state.status !== 'starting') linking = false;
   lastStatus = state.status;
@@ -212,6 +252,7 @@ function render(state) {
         qrImage.src = state.qr;
         restartFreshness(refreshMs);
       }
+      qrExpiry.textContent = expiryText(state.pairing);
       setPill('awaiting_scan');
       showView('qr');
       return;
@@ -220,8 +261,19 @@ function render(state) {
       pairingCode.textContent = state.code
         ? `${state.code.slice(0, 4)}-${state.code.slice(4)}`
         : '';
+      codeExpiry.textContent = expiryText(state.pairing);
       setPill('awaiting_code');
       showView('code');
+      return;
+    case 'pairing_required':
+      // QR codes aren't rate-limited, so while this page is open and visible it asks for a new one
+      // as soon as one expires. Once, on entering the state: after a failure, the button takes over.
+      if (state.pairing?.method === 'qr' && (pairRequesting || (entered && !document.hidden))) {
+        if (!pairRequesting) void requestPair();
+        showProgress('starting', 'Loading a new QR code…', 'It refreshes by itself while this page is open.');
+        return;
+      }
+      renderPair(state.pairing, state.error);
       return;
     case 'ready':
       renderAccount(state.account);
@@ -348,6 +400,25 @@ logoutConfirmButton.addEventListener('click', async () => {
   logoutConfirmButton.textContent = 'Log out';
   poll();
 });
+
+async function requestPair() {
+  pairRequesting = true;
+  pairButton.disabled = true;
+  pairError.textContent = '';
+  try {
+    const response = await api('/api/session/pair', { method: 'POST' });
+    if (response && !response.ok) {
+      const body = await response.json().catch(() => null);
+      pairError.textContent = body?.error?.message ?? 'Request failed. Try again.';
+    }
+  } catch {
+    pairError.textContent = 'Request failed. Try again.';
+  }
+  pairRequesting = false;
+  poll();
+}
+
+pairButton.addEventListener('click', requestPair);
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) clearTimeout(pollTimer);

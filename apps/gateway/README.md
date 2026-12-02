@@ -84,6 +84,8 @@ must be writable by uid 1000, the `node` user the gateway runs as.
 1. Open `http://localhost:3000`, enter your `SECRET_KEY`, and scan the QR code with WhatsApp on your phone
    (*Linked devices → Link a device*). With no camera at hand, set `PAIRING_PHONE_NUMBER` instead: the page
    shows an 8-character code to enter on the phone (*Link a device → Link with phone number instead*).
+   The page keeps the QR code fresh while it's open. A pairing code is only sent when you click *Send
+   pairing code*, and lasts 3 minutes. See [Pairing](#pairing).
 2. Incoming messages are now sent to `WEBHOOK_URL` (see [Webhook events](#webhook-events)).
 3. Your agent replies through the API:
 
@@ -128,10 +130,13 @@ Every `/api/*` route requires `Authorization: Bearer <SECRET_KEY>`.
 
 ### Session
 
-- `GET /api/session` — `{ status, qr, account, error? }`, see [Session states](#session-states). The bundled UI at
-  `/` polls it.
+- `GET /api/session` — `{ status, qr, code, pairing, account, error? }`, see [Session states](#session-states).
+  The bundled UI at `/` polls it.
+- `POST /api/session/pair` — show a new QR code or send a new pairing code, while `pairing_required`.
+  → `202 { ok: true }`. Fails with `PAIRING_NOT_REQUIRED` in any other state, and with `PAIRING_COOLDOWN`
+  until `pairing.retryAt`. See [Pairing](#pairing).
 - `POST /api/session/logout` — unpair the account. → `202 { ok: true }`. The gateway then restarts and
-  shows a new QR code.
+  shows a new QR code, or waits for `POST /api/session/pair` when pairing by code.
 
 ### Messages
 
@@ -328,16 +333,37 @@ events.
 
 ## Session states
 
-`GET /api/session` returns `{ status, qr, code, account, error? }`. `status` is one of:
+`GET /api/session` returns `{ status, qr, code, pairing, account, error? }`. `status` is one of:
 
 | Status | Meaning |
 |---|---|
 | `starting` | Starting whatsapp-web.js, or loading WhatsApp Web after pairing. |
-| `awaiting_scan` | QR ready. `qr` is a data URL to render or scan. |
-| `awaiting_code` | Pairing code ready, with `PAIRING_PHONE_NUMBER` set. `code` (e.g. `"ABCD1234"`) is entered on the phone under *Link a device → Link with phone number instead*. WhatsApp replaces it every 3 minutes. |
+| `awaiting_scan` | QR ready. `qr` is a data URL to render or scan. It changes every 20 seconds or so, until `pairing.expiresAt`. |
+| `awaiting_code` | Pairing code ready, with `PAIRING_PHONE_NUMBER` set. `code` (e.g. `"ABCD1234"`) is entered on the phone under *Link a device → Link with phone number instead*, before `pairing.expiresAt`. |
+| `pairing_required` | Not paired, and no QR or pairing code is shown. `POST /api/session/pair` shows or sends a new one. `error` says why the last pairing code couldn't be requested, if it couldn't. |
 | `ready` | Connected. Messages can be sent. `account` is the paired account: `{ id, phone, name? }`, with `phone` in international format without `+`. It is `null` in every other state. |
 | `failed` | The client couldn't start, or WhatsApp rejected authentication. See `error` and the logs. |
 | `disconnected` | Session dropped. The gateway restarts it automatically. |
+
+`pairing` is `{ method, expiresAt, retryAt }` while `awaiting_scan`, `awaiting_code` or `pairing_required`,
+and `null` otherwise. `method` is `qr` or `code`. `expiresAt` is when the QR or pairing code on screen
+stops being shown (ISO 8601). `retryAt` is when the pairing-code cooldown ends, or `null` when there's none.
+
+### Pairing
+
+The gateway pairs in windows: one QR code (about 160 seconds: the batch WhatsApp hands out per connection)
+or one pairing code (180 seconds, as long as WhatsApp accepts it). When a window ends, the gateway stops
+WhatsApp Web and waits in `pairing_required` until `POST /api/session/pair` (the button on the pairing page)
+opens the next one.
+
+- **QR codes** show by themselves when the gateway starts unpaired, and after a logout. New ones have no
+  limit, and the pairing page asks for one whenever the last expires while the page is open and visible.
+  With no one watching, the gateway stays idle after one batch.
+- **Pairing codes** are only requested by `POST /api/session/pair`, never on start or restart. Each one
+  sends a notification to the phone, and WhatsApp locks a number out of pairing codes (`429 rate-overlimit`)
+  after a handful. So the gateway allows two more right after the first, then waits 10 minutes, 30 minutes,
+  and 60 minutes between each after that. If WhatsApp refuses a code, the wait is 60 minutes. Pairing
+  resets the count. A restart resets it too.
 
 ## Errors
 
@@ -347,6 +373,8 @@ Every error response is `{ error: { code, message } }`. Domain-specific codes:
 |---|---|---|
 | `NOT_READY` | 503 | Session isn't `ready` yet. |
 | `NOT_AUTHENTICATED` | 409 | `POST /api/session/logout` called with no authenticated session. |
+| `PAIRING_NOT_REQUIRED` | 409 | `POST /api/session/pair` called outside `pairing_required`. |
+| `PAIRING_COOLDOWN` | 429 | `POST /api/session/pair` called before `pairing.retryAt`. |
 | `RECIPIENT_NOT_FOUND` | 422 | The phone number in `to` isn't on WhatsApp. |
 | `CONTACT_NOT_FOUND` | 404 | `GET /api/contacts/:id` for a phone number that isn't on WhatsApp, or an id that isn't a person's. |
 | `CHAT_NOT_FOUND` | 404 | No such chat, or one the gateway doesn't handle (status updates, channels). For `/api/groups`, also a group the account isn't in. |

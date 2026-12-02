@@ -6,6 +6,7 @@ export type SessionStatus =
   | 'starting'
   | 'awaiting_scan'
   | 'awaiting_code'
+  | 'pairing_required'
   | 'ready'
   | 'failed'
   | 'disconnected';
@@ -20,19 +21,42 @@ export interface SessionAccount {
   name?: string;
 }
 
-/** `GET /api/session`. `POST /api/session/logout` → `202` unpairs the account. */
+/** How the gateway pairs: by QR code, or by a code entered on the phone (`PAIRING_PHONE_NUMBER`). */
+export type PairingMethod = 'qr' | 'code';
+
+/** The pairing window, while the session isn't paired. */
+export interface SessionPairing {
+  method: PairingMethod;
+  /**
+   * When the QR code or pairing code on screen stops being shown, ISO 8601, while `status` is
+   * `awaiting_scan` or `awaiting_code`. After that the session is `pairing_required` again.
+   */
+  expiresAt: string | null;
+  /**
+   * When `POST /api/session/pair` may be called again, ISO 8601, while a pairing-code cooldown is
+   * running. Always `null` for QR codes.
+   */
+  retryAt: string | null;
+}
+
+/**
+ * `GET /api/session`. `POST /api/session/pair` → `202` shows a new QR code or sends a new pairing
+ * code. `POST /api/session/logout` → `202` unpairs the account.
+ */
 export interface SessionState {
   status: SessionStatus;
   /** Pairing QR code as a data URL, while `status` is `awaiting_scan`. */
   qr: string | null;
-  /**
-   * Pairing code to enter on the phone (e.g. `"ABCD1234"`), while `status` is `awaiting_code`.
-   * WhatsApp replaces it every 3 minutes.
-   */
+  /** Pairing code to enter on the phone (e.g. `"ABCD1234"`), while `status` is `awaiting_code`. */
   code: string | null;
+  /** The pairing window, while `status` is `awaiting_scan`, `awaiting_code` or `pairing_required`. */
+  pairing: SessionPairing | null;
   /** The paired account, while `status` is `ready`. */
   account: SessionAccount | null;
-  /** Why the client couldn't start or authenticate, while `status` is `failed`. */
+  /**
+   * Why the client couldn't start or authenticate, while `status` is `failed`. Why the last
+   * pairing code couldn't be requested, while `status` is `pairing_required`.
+   */
   error?: string;
 }
 
@@ -240,6 +264,8 @@ export interface Contact extends Participant {
 export type DomainErrorCode =
   | 'NOT_READY'
   | 'NOT_AUTHENTICATED'
+  | 'PAIRING_NOT_REQUIRED'
+  | 'PAIRING_COOLDOWN'
   | 'RECIPIENT_NOT_FOUND'
   | 'CONTACT_NOT_FOUND'
   | 'CHAT_NOT_FOUND'

@@ -9,6 +9,8 @@ import type { AppEnv } from './app.js';
 const STATUS_BY_CODE: Record<DomainErrorCode, ContentfulStatusCode> = {
   NOT_READY: 503,
   NOT_AUTHENTICATED: 409,
+  PAIRING_NOT_REQUIRED: 409,
+  PAIRING_COOLDOWN: 429,
   RECIPIENT_NOT_FOUND: 422,
   CONTACT_NOT_FOUND: 404,
   CHAT_NOT_FOUND: 404,

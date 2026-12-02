@@ -40,8 +40,10 @@ export function createWhatsapp(
       },
       start: session.start,
       stop: session.stop,
-      /** Unpairs the account, then restarts to show a new QR or pairing code. */
+      /** Unpairs the account, then restarts to show a new QR code, or to wait for `pair`. */
       logout: session.logout,
+      /** Shows a new QR code or sends a new pairing code, while the session is `pairing_required`. */
+      pair: session.pair,
     },
     messages: createMessages(config, session),
     chats: createChats(session),

@@ -112,12 +112,17 @@ if (webhook && !webhook.ok) console.warn(`webhook failing: ${webhook.status ?? '
 ### Session
 
 **`client.session.get()`** — Reads the current WhatsApp session state (`starting`, `awaiting_scan`,
-`awaiting_code`, `ready`, `failed` or `disconnected`), including the pairing QR code (`qr`) while awaiting
-a scan, the pairing code (`code`) while awaiting one (with the gateway's `PAIRING_PHONE_NUMBER` set), and
-the paired account (`id`, `phone`, `name`) once ready.
+`awaiting_code`, `pairing_required`, `ready`, `failed` or `disconnected`), including the pairing QR code
+(`qr`) while awaiting a scan, the pairing code (`code`) while awaiting one (with the gateway's
+`PAIRING_PHONE_NUMBER` set), the pairing window (`pairing`: `method`, `expiresAt`, `retryAt`) while unpaired,
+and the paired account (`id`, `phone`, `name`) once ready.
 
-**`client.session.logout()`** — Unpairs the account. The gateway then restarts and shows a new QR or
-pairing code.
+**`client.session.pair()`** — Shows a new QR code or sends a new pairing code, while the session is
+`pairing_required`. Throws `PAIRING_COOLDOWN` until `pairing.retryAt`, and `PAIRING_NOT_REQUIRED` in any
+other state.
+
+**`client.session.logout()`** — Unpairs the account. The gateway then restarts and shows a new QR code, or
+waits for `pair()` when pairing by code.
 
 ### Messages
 
